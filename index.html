@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cat Run!</title>
+    <style>
+        /* The Game World */
+        body {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #fce8e8;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+        }
+
+        h2 {
+            color: #d9534f;
+            margin-bottom: 5px;
+        }
+
+        .instructions {
+            color: #555;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        /* The Game Canvas/Area */
+        #game {
+            width: 100%;
+            max-width: 600px;
+            height: 200px;
+            border-bottom: 3px solid #8b5a2b; 
+            position: relative;
+            overflow: hidden;
+            background: #fff;
+            border-radius: 10px 10px 0 0;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+        /* The Player (Cat) */
+        #cat {
+            width: 40px;
+            height: 40px;
+            position: absolute;
+            bottom: 0;
+            left: 50px;
+            font-size: 40px;
+            line-height: 40px;
+            z-index: 2;
+        }
+
+        .jump {
+            animation: jumpAnim 0.5s linear;
+        }
+
+        @keyframes jumpAnim {
+            0% { bottom: 0px; }
+            40% { bottom: 100px; }
+            50% { bottom: 110px; }
+            60% { bottom: 100px; }
+            100% { bottom: 0px; }
+        }
+
+        /* The Hurdle (Plant) */
+        #obstacle {
+            width: 40px;
+            height: 40px;
+            position: absolute;
+            bottom: 0;
+            left: 600px;
+            font-size: 40px;
+            line-height: 40px;
+            z-index: 1;
+        }
+
+        .move {
+            animation: moveAnim 1.5s infinite linear;
+        }
+
+        @keyframes moveAnim {
+            0% { left: 600px; }
+            100% { left: -40px; }
+        }
+
+        /* UI Elements */
+        #score-board {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+            z-index: 3;
+        }
+
+        /* --- NEW: The Compliment Popup Style --- */
+        #compliment {
+            position: absolute;
+            top: 50px;
+            width: 100%;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: #ff7675;
+            opacity: 0;
+            z-index: 4;
+            pointer-events: none; /* So she can still tap the screen over it */
+        }
+
+        /* The animation that floats the text up and fades it out */
+        .show-compliment {
+            animation: floatUpMsg 1s ease-out forwards;
+        }
+
+        @keyframes floatUpMsg {
+            0% { transform: translateY(15px); opacity: 0; }
+            20% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { transform: translateY(-15px); opacity: 0; }
+        }
+
+        #game-over {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 20px;
+            font-weight: bold;
+            color: #d9534f;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 5;
+        }
+
+        button {
+            margin-top: 15px;
+            padding: 10px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            background-color: #ff7675;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #d63031;
+            transition: all 0.1s;
+        }
+
+        button:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #d63031;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Cat Run!</h2>
+    <div class="instructions">Tap the screen or press SPACE to jump</div>
+
+    <div id="game">
+        <div id="score-board">Score: <span id="score">0</span></div>
+        
+        <div id="compliment"></div>
+        
+        <div id="cat">🐈</div>
+        <div id="obstacle" class="move">🪴</div>
+        
+        <div id="game-over">
+            <p>Oh no! You hit the plant! 🙀</p>
+            <button onclick="restartGame()">Try Again</button>
+        </div>
+    </div>
+
+    <script>
+        const cat = document.getElementById("cat");
+        const obstacle = document.getElementById("obstacle");
+        const scoreElement = document.getElementById("score");
+        const gameOverText = document.getElementById("game-over");
+        const complimentText = document.getElementById("compliment");
+        
+        let isJumping = false;
+        let isGameOver = false;
+        let score = 0;
+        let scoreInterval;
+        let passedObstacle = false; // Tracks if she successfully jumped the current plant
+
+        // ADD YOUR CUSTOM COMPLIMENTS HERE!
+        const compliments = [
+            "Good jump! 💖",
+            "You're amazing! ✨",
+            "So proud of you! 🥰",
+            "My favorite person! 🐾",
+            "You got this! 🌸",
+            "Cutest girl ever! 🥺",
+            "I love you! 💌",
+            "Flawless! 🐱"
+        ];
+
+        function jump() {
+            if (isJumping || isGameOver) return;
+            
+            isJumping = true;
+            cat.classList.add("jump");
+            
+            setTimeout(() => {
+                cat.classList.remove("jump");
+                isJumping = false;
+            }, 500); 
+        }
+
+        document.addEventListener("keydown", (e) => {
+            if (e.code === "Space" || e.code === "ArrowUp") {
+                jump();
+            }
+        });
+
+        document.addEventListener("touchstart", (e) => {
+            if(e.target.tagName !== "BUTTON") {
+                jump();
+            }
+        });
+
+        function updateScore() {
+            scoreInterval = setInterval(() => {
+                if (!isGameOver) {
+                    score++;
+                    scoreElement.innerText = score;
+                    
+                    let currentSpeed = parseFloat(getComputedStyle(obstacle).animationDuration);
+                    if(score % 150 === 0 && currentSpeed > 0.8) {
+                        obstacle.style.animationDuration = (currentSpeed - 0.05) + 's';
+                    }
+                }
+            }, 100); 
+        }
+
+        const checkCollision = setInterval(() => {
+            let catBottom = parseInt(window.getComputedStyle(cat).getPropertyValue("bottom"));
+            let obstacleLeft = parseInt(window.getComputedStyle(obstacle).getPropertyValue("left"));
+
+            // Hitbox Math
+            if (obstacleLeft < 90 && obstacleLeft > 10 && catBottom <= 40) {
+                isGameOver = true;
+                obstacle.style.animation = "none"; 
+                obstacle.style.left = obstacleLeft + "px"; 
+                cat.innerText = "🙀"; 
+                gameOverText.style.display = "block";
+                clearInterval(scoreInterval);
+            }
+
+            // --- NEW: COMPLIMENT LOGIC ---
+            // If the plant safely passes behind the cat (left < 10) AND she hasn't died...
+            if (obstacleLeft <= 10 && !passedObstacle && !isGameOver) {
+                passedObstacle = true; // Mark as cleared so it doesn't spam
+                
+                // Pick a random compliment
+                const randomMsg = compliments[Math.floor(Math.random() * compliments.length)];
+                complimentText.innerText = randomMsg;
+                
+                // Reset the animation so it can play again
+                complimentText.classList.remove("show-compliment");
+                void complimentText.offsetWidth; // This is a tiny hack that forces the browser to restart the CSS animation
+                complimentText.classList.add("show-compliment");
+            }
+
+            // Once the plant loops back to the right side of the screen, reset the tracker for the next jump
+            if (obstacleLeft > 400) {
+                passedObstacle = false;
+            }
+
+        }, 10);
+
+        function restartGame() {
+            isGameOver = false;
+            passedObstacle = false;
+            
+            score = 0;
+            scoreElement.innerText = score;
+            clearInterval(scoreInterval);
+            
+            cat.innerText = "🐈";
+            cat.style.bottom = "0px";
+            
+            gameOverText.style.display = "none";
+            complimentText.classList.remove("show-compliment"); // Clear old text
+            
+            obstacle.style.animation = "moveAnim 1.5s infinite linear";
+            
+            updateScore();
+        }
+
+        updateScore();
+
+    </script>
+</body>
+</html>
